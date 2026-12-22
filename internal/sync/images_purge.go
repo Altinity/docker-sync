@@ -12,11 +12,11 @@ import (
 	"github.com/Altinity/docker-sync/structs"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/cenkalti/backoff/v4"
-	"github.com/containers/image/v5/docker"
-	"github.com/containers/image/v5/types"
 	"github.com/rs/zerolog/log"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+	"go.podman.io/image/v5/docker"
+	"go.podman.io/image/v5/types"
 	"golang.org/x/sync/errgroup"
 )
 

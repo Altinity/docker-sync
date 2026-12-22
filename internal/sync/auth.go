@@ -6,8 +6,8 @@ import (
 
 	"github.com/Altinity/docker-sync/config"
 	"github.com/Altinity/docker-sync/structs"
-	"github.com/containers/image/v5/types"
 	"github.com/rs/zerolog/log"
+	"go.podman.io/image/v5/types"
 )
 
 func getObjectStorageAuth(url string) (string, string, error) {

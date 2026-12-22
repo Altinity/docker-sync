@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"github.com/Altinity/docker-sync/config"
-	"github.com/containers/image/v5/types"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
+	"go.podman.io/image/v5/types"
 )
 
 func setupTestData(t *testing.T) {

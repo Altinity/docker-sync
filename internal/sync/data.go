@@ -5,9 +5,9 @@ import (
 	"io"
 
 	"github.com/Altinity/docker-sync/internal/telemetry"
-	"github.com/containers/image/v5/types"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+	"go.podman.io/image/v5/types"
 )
 
 type s3DataCounter struct {

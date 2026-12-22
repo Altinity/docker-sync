@@ -20,9 +20,9 @@ import (
 
 	awstypes "github.com/aws/aws-sdk-go-v2/service/s3/types"
 
-	"github.com/containers/image/v5/copy"
-	"github.com/containers/image/v5/docker"
-	"github.com/containers/image/v5/signature"
+	imagecopy "go.podman.io/image/v5/copy"
+	"go.podman.io/image/v5/docker"
+	"go.podman.io/image/v5/signature"
 
 	"github.com/Altinity/docker-sync/config"
 	"github.com/Altinity/docker-sync/structs"
@@ -31,10 +31,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/feature/s3/manager"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
-	"github.com/containers/image/v5/directory"
-	"github.com/containers/image/v5/types"
 	"github.com/jellydator/ttlcache/v3"
 	"github.com/rs/zerolog/log"
+	"go.podman.io/image/v5/directory"
+	"go.podman.io/image/v5/types"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -149,9 +149,9 @@ func pushS3WithSession(ctx context.Context, s3Session *s3.Client, bucket *string
 	defer cancel()
 	go dockerDataCounter(chCtx, image.Source, "", ch)
 
-	if _, err := copy.Image(ctx, policyContext, dstRef, srcRef, &copy.Options{
+	if _, err := imagecopy.Image(ctx, policyContext, dstRef, srcRef, &imagecopy.Options{
 		SourceCtx:          srcCtx,
-		ImageListSelection: copy.CopyAllImages,
+		ImageListSelection: imagecopy.CopyAllImages,
 		ProgressInterval:   time.Second,
 		Progress:           ch,
 	}); err != nil {
