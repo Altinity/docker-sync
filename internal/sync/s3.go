@@ -94,6 +94,7 @@ func pushS3WithSession(ctx context.Context, s3Session *s3.Client, bucket *string
 			aws.String("application/json"),
 			strings.NewReader("{}"), // We just need to return a 200 and a valid JSON response
 			false,
+			nil,
 		); err != nil {
 			return err
 		}
@@ -134,6 +135,18 @@ func pushS3WithSession(ctx context.Context, s3Session *s3.Client, bucket *string
 	srcAuth, _ := getSkopeoAuth(ctx, image.GetSourceRegistry(), image.GetSourceRepository())
 	srcCtx := &types.SystemContext{
 		DockerAuthConfig: srcAuth,
+	}
+
+	var srcDigest string
+
+	if digest, err := docker.GetDigest(ctx, srcCtx, srcRef); err == nil {
+		srcDigest = digest.String()
+	} else {
+		log.Warn().
+			Err(err).
+			Str("image", image.Source).
+			Str("tag", tag).
+			Msg("Failed to resolve source tag digest, tag object will be stored without digest metadata")
 	}
 
 	policy := &signature.Policy{Default: []signature.PolicyRequirement{signature.NewPRInsecureAcceptAnything()}}
@@ -260,6 +273,7 @@ func pushS3WithSession(ctx context.Context, s3Session *s3.Client, bucket *string
 				aws.String(mediaType),
 				f,
 				false,
+				nil,
 			); err != nil {
 				return err
 			}
@@ -290,13 +304,21 @@ func pushS3WithSession(ctx context.Context, s3Session *s3.Client, bucket *string
 				mwmt.MediaType = "application/vnd.docker.distribution.manifest.v1+prettyjws"
 			}
 
+			isTag := strings.HasSuffix(key, fmt.Sprintf("/%s", tag))
+
+			var metadata map[string]string
+			if isTag && srcDigest != "" {
+				metadata = map[string]string{srcDigestMetadataKey: srcDigest}
+			}
+
 			if err := syncObject(
 				ctx,
 				s3c,
 				key,
 				aws.String(mwmt.MediaType),
 				bytes.NewReader(b),
-				strings.HasSuffix(key, fmt.Sprintf("/%s", tag)),
+				isTag,
+				metadata,
 			); err != nil {
 				return err
 			}
@@ -318,6 +340,7 @@ func syncObject(
 	contentType *string,
 	r io.Reader,
 	force bool,
+	extraMetadata map[string]string,
 ) error {
 	cacheKey := fmt.Sprintf("%s/%s", *s3c.bucket, key)
 
@@ -371,6 +394,13 @@ func syncObject(
 	calculatedDigest := fmt.Sprintf("sha256:%x", sha256Hash.Sum(nil))
 	contentMD5 := base64.StdEncoding.EncodeToString(md5Hash.Sum(nil))
 
+	metadata := map[string]string{
+		"x-calculated-digest": calculatedDigest,
+	}
+	for k, v := range extraMetadata {
+		metadata[k] = v
+	}
+
 	// Try to avoid uploading the object if the hash matches
 	if !force && calculatedDigest == headMetadataDigest {
 		log.Debug().
@@ -410,9 +440,7 @@ func syncObject(
 		ACL:         awstypes.ObjectCannedACL(*s3c.acl),
 		ContentType: contentType,
 		ContentMD5:  aws.String(contentMD5),
-		Metadata: map[string]string{
-			"x-calculated-digest": calculatedDigest,
-		},
+		Metadata:    metadata,
 	}); err != nil {
 		return fmt.Errorf("failed to upload object: %w", err)
 	}

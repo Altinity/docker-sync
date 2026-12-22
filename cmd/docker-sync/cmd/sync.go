@@ -24,6 +24,7 @@ type syncImage struct {
 	MutableTags []string `yaml:"mutableTags"`
 	IgnoredTags []string `yaml:"ignoredTags"`
 	Purge       bool     `yaml:"purge"`
+	DigestCheck *bool    `yaml:"digestCheck"`
 }
 
 type syncAuth struct {
@@ -76,6 +77,7 @@ var syncCmd = &cobra.Command{
 		mutableTags, _ := cmd.Flags().GetStringSlice("mutable-tags")
 		ignoredTags, _ := cmd.Flags().GetStringSlice("ignored-tags")
 		purge, _ := cmd.Flags().GetBool("purge")
+		digestCheck, _ := cmd.Flags().GetBool("digest-check")
 
 		cnf.Sync.Images = append(cnf.Sync.Images, syncImage{
 			Source:      source,
@@ -84,6 +86,7 @@ var syncCmd = &cobra.Command{
 			MutableTags: mutableTags,
 			IgnoredTags: ignoredTags,
 			Purge:       purge,
+			DigestCheck: &digestCheck,
 		})
 
 		var registries []syncRegistry
@@ -188,6 +191,7 @@ func init() {
 	syncCmd.Flags().StringSliceP("tags", "o", []string{}, "Sync only these tags")
 	syncCmd.Flags().StringSliceP("mutable-tags", "m", []string{}, "Mutable tags")
 	syncCmd.Flags().StringSliceP("ignored-tags", "i", []string{}, "Ignored tags")
+	syncCmd.Flags().Bool("digest-check", true, "Compare manifest digests before skipping tags that already exist in the target")
 
 	syncCmd.Flags().StringP("ecr-region", "", os.Getenv("AWS_REGION"), "AWS region for ECR")
 

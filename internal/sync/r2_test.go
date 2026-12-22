@@ -305,6 +305,7 @@ func TestR2SyncObject(t *testing.T) {
 				aws.String(tt.contentType),
 				reader,
 				false,
+				nil,
 			)
 
 			if tt.wantErr {
@@ -392,6 +393,7 @@ func TestR2ObjectOperations(t *testing.T) {
 			aws.String("text/plain"),
 			strings.NewReader(testContent),
 			false,
+			nil,
 		)
 		assert.NoError(t, err)
 

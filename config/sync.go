@@ -8,6 +8,14 @@ var (
 		WithDefaultValue(5),
 		WithValidInt())
 
+	// SyncDigestCheck compares manifest digests of source and destination tags
+	// before skipping a tag that already exists by name, so tags re-pushed
+	// upstream are detected and re-synced. Can be overridden per image with
+	// the digestCheck option.
+	SyncDigestCheck = NewKey("sync.digestCheck",
+		WithDefaultValue(true),
+		WithValidBool())
+
 	// SyncInterval specifies the interval at which images are synchronized.
 	SyncInterval = NewKey("sync.interval",
 		WithDefaultValue("30m"),
