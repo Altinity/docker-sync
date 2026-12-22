@@ -11,9 +11,10 @@ import (
 	"github.com/rs/zerolog/log"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+	"go.uber.org/multierr"
 )
 
-func syncTag(ctx context.Context, image *structs.Image, tag string, dstTags []string) {
+func syncTag(ctx context.Context, image *structs.Image, tag string, dstTags []string) error {
 	// Initialize telemetry for the tag
 	telemetry.TagSyncErrors.Add(ctx, 0,
 		metric.WithAttributes(
@@ -51,7 +52,7 @@ func syncTag(ctx context.Context, image *structs.Image, tag string, dstTags []st
 			Str("tag", tag).
 			Msg("Tag already exists in all targets, skipping")
 
-		return
+		return nil
 	}
 
 	log.Info().
@@ -60,8 +61,12 @@ func syncTag(ctx context.Context, image *structs.Image, tag string, dstTags []st
 		Strs("targets", image.Targets).
 		Msg("Syncing tag")
 
+	var merr error
+
 	for _, dst := range actualDsts {
 		if err := push(ctx, image, dst, tag); err != nil {
+			merr = multierr.Append(merr, fmt.Errorf("%s:%s -> %s: %w", image.Source, tag, dst, err))
+
 			log.Error().
 				Err(err).
 				Str("image", image.Source).
@@ -103,4 +108,6 @@ func syncTag(ctx context.Context, image *structs.Image, tag string, dstTags []st
 			)
 		}
 	}
+
+	return merr
 }

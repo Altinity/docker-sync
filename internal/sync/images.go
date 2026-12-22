@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.podman.io/image/v5/docker"
 	"go.podman.io/image/v5/types"
+	"go.uber.org/multierr"
 )
 
 func checkRateLimit(err error) error {
@@ -28,6 +29,21 @@ func checkRateLimit(err error) error {
 	}
 
 	return backoff.Permanent(err)
+}
+
+// TagSyncError reports that some tags of an image failed to sync, while the
+// remaining tags were still processed.
+type TagSyncError struct {
+	Image string
+	Err   error
+}
+
+func (e *TagSyncError) Error() string {
+	return fmt.Sprintf("failed to sync tags of %s: %v", e.Image, e.Err)
+}
+
+func (e *TagSyncError) Unwrap() error {
+	return e.Err
 }
 
 func SyncImage(ctx context.Context, image *structs.Image) error {
@@ -83,6 +99,8 @@ func SyncImage(ctx context.Context, image *structs.Image) error {
 	}
 
 	// Sync tags
+	var tagErrs error
+
 	for _, tag := range srcTags {
 		if slices.Contains(image.IgnoredTags, tag) {
 			log.Info().
@@ -92,11 +110,15 @@ func SyncImage(ctx context.Context, image *structs.Image) error {
 			continue
 		}
 
-		syncTag(ctx, image, tag, dstTags)
+		tagErrs = multierr.Append(tagErrs, syncTag(ctx, image, tag, dstTags))
 	}
 
 	// Purge
 	purge(ctx, image, srcTags, dstTags)
+
+	if tagErrs != nil {
+		return &TagSyncError{Image: image.Source, Err: tagErrs}
+	}
 
 	return nil
 }
