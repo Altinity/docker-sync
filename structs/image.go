@@ -13,6 +13,7 @@ type Image struct {
 	MutableTags []string             `json:"mutableTags" yaml:"mutableTags"`
 	IgnoredTags []string             `json:"ignoredTags" yaml:"ignoredTags"`
 	Tags        []string             `json:"tags" yaml:"tags"`
+	DigestCheck *bool                `json:"digestCheck" yaml:"digestCheck"`
 	SrcRef      types.ImageReference `json:"-" yaml:"-"`
 	Purge       bool                 `json:"purge" yaml:"purge"`
 }

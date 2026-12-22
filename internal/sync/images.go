@@ -110,7 +110,7 @@ func SyncImage(ctx context.Context, image *structs.Image) error {
 			continue
 		}
 
-		tagErrs = multierr.Append(tagErrs, syncTag(ctx, image, tag, dstTags))
+		tagErrs = multierr.Append(tagErrs, syncTag(ctx, image, tag, dstTags, srcCtx))
 	}
 
 	// Purge

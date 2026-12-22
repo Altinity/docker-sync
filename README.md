@@ -66,6 +66,7 @@ sync:
         - docker.io/kamushadenes/ubuntu
   interval: 5m
   maxerrors: 5
+  digestCheck: true
   registries:
     - auth:
         helper: ""
@@ -86,6 +87,38 @@ telemetry:
 ```
 
 The `sync` section is where you define the images you want to keep in sync. The `interval` is the time between syncs, and `maxerrors` is the maximum number of errors before the sync is stopped and the program exits.
+
+### Tag mutability and digest checks
+
+Tags are mutable: the same tag name can point to a different image after a
+re-push, so a tag that already exists in a target is not necessarily up to
+date. With `sync.digestCheck` enabled (default), docker-sync compares the
+manifest digest of the source tag with the digest served by each target that
+already has the tag by name:
+
+- digests match — the tag is skipped (this also avoids re-pushing unchanged
+  `mutableTags` on every cycle);
+- digests differ — the tag is re-synced to that target;
+- digests cannot be fetched — `mutableTags` are re-pushed; any other tag is
+  left as is and reported as failed, because the target may be stale.
+
+For S3/R2 targets the source digest is stored in the tag manifest object
+metadata (`x-src-digest`) at push time and compared on the next pass. Objects
+uploaded by older versions have no such metadata; they are re-pushed once to
+record it.
+
+The check can be turned off globally with `sync.digestCheck: false` or per
+image with the `digestCheck` option:
+
+```yaml
+sync:
+  digestCheck: true
+  images:
+    - source: docker.io/library/ubuntu
+      targets:
+        - docker.io/kamushadenes/ubuntu
+      digestCheck: false
+```
 
 ### Authentication
 

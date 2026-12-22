@@ -188,6 +188,18 @@ jobs:
           sync_tag "$source_registry" "$target_registry" 'latest' 'latest'
           test "$expected_digest" = "$(digest "$target_registry:latest")"
 
+          # A tag not listed as mutable must follow a re-pushed source tag too.
+          seed_source 'busybox:1.37.0' 'repushed'
+          sync_tag "$source_registry" "$target_registry" 'repushed'
+          seed_source 'busybox:1.38.0' 'repushed'
+          expected_digest="$(digest "$source_registry:repushed")"
+          sync_tag "$source_registry" "$target_registry" 'repushed'
+          test "$expected_digest" = "$(digest "$target_registry:repushed")"
+
+          # An unchanged mutable tag must not be copied again.
+          sync_tag "$source_registry" "$target_registry" 'latest' 'latest' 2>&1 |
+            grep 'Tag already exists in all targets, skipping'
+
           # Basic auth success covers both pull and push credentials.
           seed 'busybox:1.37.0' "$auth_source_registry" 'auth'
           seed 'busybox:1.37.0' "$auth_target_registry" 'bootstrap'
@@ -195,8 +207,13 @@ jobs:
             "$auth_user" "$auth_password" "$auth_user" "$auth_password"
           test "$(digest "$auth_source_registry:auth")" = "$(digest "$auth_target_registry:auth")"
 
-          # A wrong source password must fail the command. Use a tag the target
-          # does not have yet: an existing tag is skipped without a pull.
+          # A wrong source password must fail the command, both for a tag the
+          # target already has and for a new one.
+          if sync_tag "$auth_source_registry" "$auth_target_registry" 'auth' '' \
+            "$auth_user" 'wrong-password' "$auth_user" "$auth_password"; then
+            echo 'docker-sync ignored an invalid password for an existing tag' >&2
+            exit 1
+          fi
           seed 'busybox:1.37.0' "$auth_source_registry" 'auth-invalid'
           if sync_tag "$auth_source_registry" "$auth_target_registry" 'auth-invalid' '' \
             "$auth_user" 'wrong-password' "$auth_user" "$auth_password"; then
