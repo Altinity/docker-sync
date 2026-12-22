@@ -2,6 +2,7 @@ package dockersync
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/Altinity/docker-sync/config"
@@ -28,7 +29,7 @@ func Run(ctx context.Context) error {
 	images := config.SyncImages.Images()
 
 	for {
-		if err := RunOnce(ctx, images); err != nil {
+		if stop, err := runOnce(ctx, images); stop {
 			return err
 		}
 
@@ -38,15 +39,25 @@ func Run(ctx context.Context) error {
 	}
 }
 
+// RunOnce syncs all images once and returns every image and tag error.
 func RunOnce(ctx context.Context, images []*structs.Image) error {
-	var merr error
+	_, err := runOnce(ctx, images)
+
+	return err
+}
+
+// runOnce syncs all images once. stop reports whether sync.maxErrors was
+// reached. Tag errors are returned but do not count towards that limit, so a
+// few broken tags cannot terminate the long-running service.
+func runOnce(ctx context.Context, images []*structs.Image) (stop bool, merr error) {
+	imageErrors := 0
 
 	for k := range images {
 		telemetry.MonitoredImages.Record(ctx, int64(len(images)))
 
 		select {
 		case <-ctx.Done():
-			return nil
+			return false, nil
 		default:
 			image := images[k]
 
@@ -61,6 +72,16 @@ func RunOnce(ctx context.Context, images []*structs.Image) error {
 			)
 
 			if err := sync.SyncImage(ctx, image); err != nil {
+				merr = multierr.Append(merr, err)
+
+				// Already logged and counted per tag
+				var tagErr *sync.TagSyncError
+				if errors.As(err, &tagErr) {
+					continue
+				}
+
+				imageErrors++
+
 				log.Error().
 					Err(err).
 					Str("source", image.Source).
@@ -79,16 +100,12 @@ func RunOnce(ctx context.Context, images []*structs.Image) error {
 					),
 				)
 
-				merr = multierr.Append(merr, err)
-
-				if config.SyncMaxErrors.Int() > 0 {
-					if len(multierr.Errors(merr)) >= config.SyncMaxErrors.Int() {
-						return merr
-					}
+				if config.SyncMaxErrors.Int() > 0 && imageErrors >= config.SyncMaxErrors.Int() {
+					return true, merr
 				}
 			}
 		}
 	}
 
-	return nil
+	return false, merr
 }

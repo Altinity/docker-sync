@@ -188,22 +188,28 @@ jobs:
           sync_tag "$source_registry" "$target_registry" 'latest' 'latest'
           test "$expected_digest" = "$(digest "$target_registry:latest")"
 
-          # Basic auth success covers both pull and push credentials. A wrong
-          # source password must not fall back to anonymous access.
+          # Basic auth success covers both pull and push credentials.
           seed 'busybox:1.37.0' "$auth_source_registry" 'auth'
           seed 'busybox:1.37.0' "$auth_target_registry" 'bootstrap'
           sync_tag "$auth_source_registry" "$auth_target_registry" 'auth' '' \
             "$auth_user" "$auth_password" "$auth_user" "$auth_password"
           test "$(digest "$auth_source_registry:auth")" = "$(digest "$auth_target_registry:auth")"
-          if sync_tag "$auth_source_registry" "$auth_target_registry" 'auth' '' \
+
+          # A wrong source password must fail the command. Use a tag the target
+          # does not have yet: an existing tag is skipped without a pull.
+          seed 'busybox:1.37.0' "$auth_source_registry" 'auth-invalid'
+          if sync_tag "$auth_source_registry" "$auth_target_registry" 'auth-invalid' '' \
             "$auth_user" 'wrong-password' "$auth_user" "$auth_password"; then
             echo 'docker-sync accepted an invalid source-registry password' >&2
             exit 1
           fi
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --user "$auth_user:$auth_password" \
+            http://localhost:5003/v2/e2e/busybox/manifests/auth-invalid)" = 404
 
           # Preserve a multi-platform OCI index, not just one platform's
           # image manifest. busybox publishes multiple platforms.
-          docker buildx imagetools create --insecure --prefer-index \
+          docker buildx imagetools create --prefer-index \
             --tag "$source_registry:multiarch" docker.io/library/busybox:1.37.0
           sync_tag "$source_registry" "$target_registry" 'multiarch'
           assert_manifest_list localhost:5000 e2e/busybox multiarch
