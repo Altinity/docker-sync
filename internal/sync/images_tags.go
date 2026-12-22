@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/Altinity/docker-sync/structs"
-	"github.com/containers/image/v5/docker"
-	"github.com/containers/image/v5/types"
 	"github.com/rs/zerolog/log"
+	"go.podman.io/image/v5/docker"
+	"go.podman.io/image/v5/types"
 )
 
 func getSourceTags(ctx context.Context, image *structs.Image, srcCtx *types.SystemContext, srcRef types.ImageReference) ([]string, error) {

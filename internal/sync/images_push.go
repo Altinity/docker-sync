@@ -9,11 +9,11 @@ import (
 	"github.com/Altinity/docker-sync/config"
 	"github.com/Altinity/docker-sync/structs"
 	"github.com/cenkalti/backoff/v4"
-	"github.com/containers/image/v5/copy"
-	"github.com/containers/image/v5/docker"
-	"github.com/containers/image/v5/signature"
-	"github.com/containers/image/v5/types"
 	"github.com/rs/zerolog/log"
+	imagecopy "go.podman.io/image/v5/copy"
+	"go.podman.io/image/v5/docker"
+	"go.podman.io/image/v5/signature"
+	"go.podman.io/image/v5/types"
 )
 
 func push(ctx context.Context, image *structs.Image, dst string, tag string) error {
@@ -72,10 +72,10 @@ func push(ctx context.Context, image *structs.Image, dst string, tag string) err
 			defer cancel()
 			go dockerDataCounter(chCtx, image.Source, dst, ch)
 
-			_, err = copy.Image(ctx, policyContext, dstRef, srcRef, &copy.Options{
+			_, err = imagecopy.Image(ctx, policyContext, dstRef, srcRef, &imagecopy.Options{
 				SourceCtx:          srcCtx,
 				DestinationCtx:     dstCtx,
-				ImageListSelection: copy.CopyAllImages,
+				ImageListSelection: imagecopy.CopyAllImages,
 				ProgressInterval:   time.Second,
 				Progress:           ch,
 			})
