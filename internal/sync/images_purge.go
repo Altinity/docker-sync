@@ -89,8 +89,11 @@ func purge(ctx context.Context, image *structs.Image, srcTags []string, dstTags 
 	for _, dst := range image.Targets {
 		var toPurge []string
 
-		for _, tag := range dstTags {
-			tag = strings.TrimPrefix(tag, fmt.Sprintf("%s:", dst))
+		for _, ref := range dstTags {
+			tag, ok := strings.CutPrefix(ref, dst+":")
+			if !ok {
+				continue
+			}
 			if !slices.Contains(srcTags, tag) && !slices.Contains(image.MutableTags, tag) {
 				toPurge = append(toPurge, tag)
 			}
